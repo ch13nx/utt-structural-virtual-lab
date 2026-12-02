@@ -59,32 +59,52 @@ function generateOfflineStructuralReply(
   const stressPct = input.sigmaLimit > 0 ? (extremes.maxSigma / input.sigmaLimit) * 100 : 0;
   const nText = formatSafetyFactor(extremes.minSafetyFactor);
 
-  // 0. Chào hỏi, cảm ơn hoặc hỏi về vai trò trợ lý
+  // 0. Chào hỏi, cảm ơn hoặc hỏi danh tính trợ lý
   if (
     /^(xin chào|chào|hello|hi|hey|alo|cảm ơn|cám ơn|thanks|thank you|ok|oke)\b/.test(q) ||
     /(bạn là ai|mày là ai|giới thiệu|làm được gì|hỗ trợ gì)/.test(q)
   ) {
     return [
       `Chào bạn! Mình là Trợ lý AI chuyên ngành Sức bền vật liệu & Cơ học kết cấu của phòng thí nghiệm ảo UTT-VSL.`,
-      `Mình đang theo dõi trực tiếp mô hình "${SUPPORT_LABELS[input.supportType].name}" (${mat.name}, L = ${formatNum(input.L, 2)} m). Bạn có thể hỏi mình về:`,
-      `• Phân tích hiện tượng uốn, lực cắt Q, mô-men M, ứng suất và độ võng hiện tại.`,
-      `• Xác định mặt cắt nguy hiểm nhất và nguyên nhân chảy dẻo/phá hủy.`,
-      `• Đề xuất tối ưu kích thước tiết diện, vật liệu hoặc sơ đồ liên kết.`,
+      `Mình đang đọc trực tiếp thông số mô hình "${SUPPORT_LABELS[input.supportType].name}" (${mat.name}, L = ${formatNum(input.L, 2)} m). Bạn có thể hỏi mình bất cứ điều gì đang thấy trên màn hình, ví dụ:`,
+      `• Giải thích mô hình 3D, màu sắc ứng suất và độ võng hiện tại.`,
+      `• Mặt cắt nào đang nguy hiểm nhất và nguyên nhân chảy dẻo/phá hủy.`,
+      `• Cách chỉnh kích thước tiết diện hoặc vật liệu để dầm an toàn hơn.`,
     ].join('\n');
   }
 
-  // Bộ lọc từ khóa chuyên ngành Cơ học kết cấu & Thí nghiệm dầm
-  const isDomainRelevant =
-    /(dầm|uốn|lực|tải|ứng suất|võng|chuyển vị|biến dạng|mô-men|mô men|lực cắt|vật liệu|thép|bê tông|nhôm|tiết diện|chữ i|chữ nhật|ngàm|gối|nhịp|an toàn|kết cấu|sức bền|cơ học|đàn hồi|quán tính|chống uốn|phản lực|chảy dẻo|phá hủy|thớ|trung hòa|biểu đồ|thí nghiệm|mô hình|mặt cắt|sigma|wx|ix|ei|utt-vsl)/.test(
+  // 1. Chặn các chủ đề hoàn toàn ngoài lề (đời sống, giải trí, ăn uống, thời tiết...)
+  const isClearlyOffTopic =
+    /(ăn gì|uống gì|cơm|phở|bún|trà sữa|thời tiết|mưa|nắng|bóng đá|tỷ số|xổ số|lô đề|người yêu|tình yêu|thất tình|viết thơ|kể chuyện|hát|nhạc|phim|game|liên quân|valorant|giá vàng|bitcoin|chứng khoán|nấu ăn|du lịch|mấy giờ|hôm nay thứ mấy)/.test(
       q
     );
 
-  // Nếu câu hỏi hoàn toàn không liên quan đến kết cấu / thí nghiệm -> từ chối khéo
-  if (!isDomainRelevant) {
+  if (isClearlyOffTopic) {
     return [
       `Xin lỗi, câu hỏi "${rawQuestion.trim()}" nằm ngoài phạm vi chuyên môn của phòng thí nghiệm ảo UTT-VSL.`,
-      `Mình chỉ được thiết kế để hỗ trợ học phần Sức bền vật liệu & Cơ học kết cấu (phân tích nội lực, ứng suất, độ võng, kiểm tra bền và tối ưu tiết diện dầm).`,
-      `Bạn hãy đặt câu hỏi liên quan đến bài thí nghiệm đang chạy hoặc chọn nhanh một trong các gợi ý bên dưới nhé!`,
+      `Mình chỉ hỗ trợ phân tích bài thí nghiệm Sức bền vật liệu & Cơ học kết cấu trên màn hình (nội lực, ứng suất, độ võng, màu sắc 3D và tối ưu tiết diện).`,
+      `Bạn hãy hỏi về mô hình dầm đang hiển thị hoặc bấm nhanh các gợi ý bên dưới nhé!`,
+    ].join('\n');
+  }
+
+  // 2. Giải thích màu sắc trên mô hình 3D (xanh, vàng, đỏ)
+  if (/(màu đỏ|màu vàng|màu xanh|màu sắc|bản đồ màu|đổi màu)/.test(q)) {
+    return [
+      `• Ý nghĩa dải màu trên mô hình 3D (thang phân bố ứng suất pháp σ):`,
+      `  - Màu xanh dương ở lõi giữa chiều cao dầm: Lớp trung hòa (σ = 0 MPa), nơi vật liệu không bị kéo cũng không bị nén.`,
+      `  - Màu xanh lục → vàng: Vùng đang chịu ứng suất ở mức an toàn (nhỏ hơn giới hạn ${mat.limitSymbol} = ${formatNum(input.sigmaLimit, 1)} MPa).`,
+      `  - Màu cam → đỏ đậm ở mép trên/dưới: Vùng tập trung ứng suất lớn nhất (hiện đạt σ_max = ${formatNum(extremes.maxSigma, 2)} MPa tại x = ${formatNum(extremes.xAtMaxM, 2)} m, tương đương ${formatNum(stressPct, 1)}% giới hạn bền).`,
+      `• Trạng thái hiện tại: ${statusMeta.label} (hệ số an toàn n = ${nText}).`,
+    ].join('\n');
+  }
+
+  // 3. Hướng dẫn thao tác sử dụng phòng thí nghiệm ảo
+  if (/(cách dùng|hướng dẫn|sử dụng|thao tác|bấm nút|xuất báo cáo|so sánh|xoay)/.test(q)) {
+    return [
+      `• Cách thực hành nhanh trên phòng thí nghiệm ảo UTT-VSL:`,
+      `  1) Cột bên trái: Chọn sơ đồ liên kết (Đơn giản, Công-xôn, Hai đầu ngàm), chọn vật liệu, kích thước tiết diện và kéo thanh trượt tải trọng P, q.`,
+      `  2) Khung 3D ở giữa: Kéo chuột trái để xoay góc nhìn, lăn chuột để phóng to/thu nhỏ vùng ứng suất đỏ và xem 3 biểu đồ nội lực Q, M, độ võng f ngay bên dưới.`,
+      `  3) Thanh công cụ phía trên: Bấm "So sánh kịch bản" để đối chiếu 2 phương án hoặc "Xuất Báo Cáo Thí Nghiệm" để in phiếu mẫu UTT.`,
     ].join('\n');
   }
 
@@ -95,8 +115,8 @@ function generateOfflineStructuralReply(
         ? 'f_max = Pa²(3L - a)/6EI + qL⁴/8EI'
         : 'f_max ≈ PL³/192EI + qL⁴/384EI (khi P ở giữa nhịp)';
 
-  // 1. Mặt cắt nguy hiểm nhất & lý do
-  if (/(nguy hiểm|mặt cắt|vị trí|phá hủy|hỏng|gãy|nứt|chảy dẻo|tại sao)/.test(q)) {
+  // 4. Mặt cắt nguy hiểm nhất & lý do
+  if (/(nguy hiểm|mặt cắt|vị trí|chỗ nào|phá hủy|hỏng|gãy|nứt|chảy dẻo|tại sao|vì sao)/.test(q)) {
     const momentAtCrit =
       result.points.reduce((best, curr) =>
         Math.abs(curr.M) > Math.abs(best.M) ? curr : best
@@ -130,8 +150,8 @@ function generateOfflineStructuralReply(
     ].join('\n');
   }
 
-  // 2. Đề xuất tối ưu tiết diện / vật liệu
-  if (/(tối ưu|tăng|cải thiện|đề xuất|giải pháp|giảm võng|chịu lực|khắc phục)/.test(q)) {
+  // 5. Đề xuất tối ưu tiết diện / vật liệu
+  if (/(tối ưu|tăng|cải thiện|đề xuất|giải pháp|giảm võng|chịu lực|khắc phục|làm sao|cách nào)/.test(q)) {
     const targetSafety = 1.5;
     const targetSigma = input.sigmaLimit / targetSafety;
     const reqWxRatio = targetSigma > 0 ? extremes.maxSigma / targetSigma : 1;
@@ -157,8 +177,8 @@ function generateOfflineStructuralReply(
     return [sectionAdvice, supportAdvice, materialAdvice].join('\n');
   }
 
-  // 3. Độ võng / lực cắt / phản lực cụ thể
-  if (/(độ võng|chuyển vị|lực cắt|phản lực|biểu đồ)/.test(q)) {
+  // 6. Độ võng / lực cắt / phản lực cụ thể
+  if (/(độ võng|cong|chuyển vị|lực cắt|phản lực|biểu đồ)/.test(q)) {
     return [
       `• Phản lực gối tựa: R_A = ${formatNum(reactions.RA, 2)} kN${input.supportType !== 'simple' ? `, M_A = ${formatNum(reactions.MA, 2)} kN·m` : ''
       }${input.supportType !== 'cantilever'
@@ -173,11 +193,20 @@ function generateOfflineStructuralReply(
     ].join('\n');
   }
 
-  // 4. Giải thích hiện tượng cơ học đang xảy ra (khi hỏi đúng chuyên ngành)
+  // 7. Câu hỏi chỉ trỏ tự nhiên ("cái tôi đang nhìn là cái gì", "hình này là sao"...) & giải thích tổng quan
+  const isVisualOverviewAsk =
+    /(đang nhìn|cái gì|cái này|là sao|bị sao|thế nào|mô hình này|hình này|thanh này|dầm này)/.test(
+      q
+    );
+
+  const introLine = isVisualOverviewAsk
+    ? `• Bạn đang quan sát mô hình 3D mô phỏng trực tiếp bài thí nghiệm **${SUPPORT_LABELS[input.supportType].name}** (vật liệu **${mat.name}**, nhịp L = ${formatNum(input.L, 2)} m) dưới tác dụng của tải tập trung P = ${formatNum(input.P, 1)} kN (tại a = ${formatNum(input.a, 2)} m) và tải phân bố q = ${formatNum(input.q, 1)} kN/m.`
+    : `• Mô hình hiện tại: ${SUPPORT_LABELS[input.supportType].name}, vật liệu ${mat.name}, nhịp L = ${formatNum(input.L, 2)} m, tải tập trung P = ${formatNum(input.P, 1)} kN (tại a = ${formatNum(input.a, 2)} m) và tải phân bố q = ${formatNum(input.q, 1)} kN/m.`;
+
   return [
-    `• Mô hình hiện tại: ${SUPPORT_LABELS[input.supportType].name}, vật liệu ${mat.name}, nhịp L = ${formatNum(input.L, 2)} m, tải tập trung P = ${formatNum(input.P, 1)} kN (tại a = ${formatNum(input.a, 2)} m) và tải phân bố q = ${formatNum(input.q, 1)} kN/m.`,
-    `• Hiện tượng uốn ngang phẳng: Dưới tác dụng của tải trọng đứng, dầm vừa chịu lực cắt Q_y (|Q|_max = ${formatNum(extremes.maxAbsQ, 2)} kN) vừa chịu mô-men uốn M_x (|M|_max = ${formatNum(extremes.maxAbsM, 2)} kN·m tại x = ${formatNum(extremes.xAtMaxM, 2)} m). Trên mặt cắt ngang, lớp trung hòa tại tâm có σ = 0 (màu xanh dương trên mô hình 3D), ứng suất tăng tuyến tính ra hai thớ biên đạt σ_max = |M|_max / W_x = ${formatNum(extremes.maxSigma, 2)} MPa.`,
-    `• Độ võng & trạng thái bền: ${deflectionFormula} cho f_max = ${formatNum(extremes.maxDeflection, 2)} mm. Hệ số an toàn n = ${nText} → Trạng thái: ${statusMeta.label} (${formatNum(stressPct, 1)}% giới hạn ${mat.limitSymbol}).`,
+    introLine,
+    `• Hiện tượng uốn ngang phẳng: Dưới tải trọng đứng, thanh dầm bị uốn cong xuống và phát sinh đồng thời lực cắt Q_y (|Q|_max = ${formatNum(extremes.maxAbsQ, 2)} kN) cùng mô-men uốn M_x (|M|_max = ${formatNum(extremes.maxAbsM, 2)} kN·m tại x = ${formatNum(extremes.xAtMaxM, 2)} m). Trên mặt cắt ngang, lớp trung hòa màu xanh dương ở tâm có σ = 0, ứng suất tăng dần ra hai mép đạt σ_max = ${formatNum(extremes.maxSigma, 2)} MPa.`,
+    `• Độ võng & trạng thái bền: ${deflectionFormula} cho độ võng lớn nhất f_max = ${formatNum(extremes.maxDeflection, 2)} mm. Hệ số an toàn n = ${nText} → Trạng thái: ${statusMeta.label} (${formatNum(stressPct, 1)}% giới hạn ${mat.limitSymbol}).`,
   ].join('\n');
 }
 
